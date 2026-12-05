@@ -64,11 +64,11 @@ export function ChatWidget() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3">
+    <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-50 flex flex-col items-end gap-3">
       {open && (
         <section
           aria-label="AI task assistant"
-          className="flex h-[26rem] w-[calc(100vw-2rem)] max-w-sm flex-col rounded-2xl border border-border bg-surface shadow-xl"
+          className="flex h-[26rem] max-h-[calc(100dvh-7rem)] w-[calc(100vw-2rem)] max-w-sm flex-col rounded-2xl border border-border bg-surface shadow-xl"
         >
           <header className="border-b border-border px-4 py-3 text-sm font-semibold">Task assistant</header>
           <div className="flex flex-1 flex-col gap-2 overflow-y-auto p-4 text-sm" aria-live="polite">

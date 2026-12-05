@@ -138,7 +138,7 @@ export function SettingsForm({
               onChange={(event) => setTime(event.target.value)}
               aria-invalid={errors?.dailyCheckInTime ? true : undefined}
               aria-describedby={`checkin-note${errors?.dailyCheckInTime ? " dailyCheckInTime-error" : ""}`}
-              className={`${inputClass} w-28 ${checkInOn ? "" : "opacity-60"}`}
+              className={`${inputClass} w-32 ${checkInOn ? "" : "opacity-60"}`}
             />
             <input type="hidden" name="dailyCheckInEnabled" value={checkInOn ? "true" : "false"} />
             <button

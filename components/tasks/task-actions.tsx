@@ -5,7 +5,7 @@ import Link from "next/link";
 import { deleteTaskAction } from "@/app/(app)/tasks/actions";
 
 const iconButton =
-  "rounded-lg p-2 text-muted transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
+  "inline-flex h-11 w-11 items-center justify-center rounded-lg text-muted transition sm:h-9 sm:w-9 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
 
 // Edit link and delete control. A single click never deletes: the trash icon
 // opens an explicit confirmation row. Rendered as siblings inside the task
@@ -45,14 +45,14 @@ export function TaskActions({ taskId, title }: { taskId: number; title: string }
           <button
             type="button"
             onClick={() => setConfirming(false)}
-            className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+            className="rounded-lg border border-border px-4 py-2.5 text-sm sm:px-3 sm:py-1.5 font-medium hover:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             Cancel
           </button>
           <button
             type="submit"
             autoFocus
-            className="rounded-lg bg-danger px-3 py-1.5 text-sm font-semibold text-background hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/60"
+            className="rounded-lg bg-danger px-4 py-2.5 text-sm sm:px-3 sm:py-1.5 font-semibold text-background hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger/60"
           >
             Delete
           </button>

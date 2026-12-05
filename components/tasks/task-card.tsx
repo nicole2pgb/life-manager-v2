@@ -38,7 +38,7 @@ export function TaskCard({ task }: { task: TaskRecord }) {
           type="submit"
           aria-label={ariaLabel}
           disabled={reason !== null}
-          className={`flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
+          className={`relative flex h-6 w-6 items-center justify-center rounded-full border-2 text-xs font-bold transition before:absolute before:-inset-2.5 before:content-[''] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 ${
             task.completed
               ? "border-accent bg-accent text-accent-foreground"
               : "border-border hover:border-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border"
