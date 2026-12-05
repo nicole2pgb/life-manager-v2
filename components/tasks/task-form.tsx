@@ -119,7 +119,6 @@ export function TaskForm({
           onChange={(e) => setTitle(e.target.value)}
           placeholder="What needs your attention?"
           autoComplete="off"
-          autoFocus
           aria-invalid={errors?.title ? true : undefined}
           aria-describedby={errors?.title ? "title-error" : undefined}
           className={`${inputClass} h-11`}
@@ -316,8 +315,8 @@ export function TaskForm({
         <FieldError id="lifeArea-error" message={errors?.lifeArea} />
       </fieldset>
 
-      <div className="flex items-center justify-end gap-3 pt-1">
-        <Link href="/tasks" className="rounded-lg px-3 py-2 text-sm font-semibold hover:text-accent">
+      <div className="flex flex-col-reverse items-stretch gap-3 pt-1 sm:flex-row sm:items-center sm:justify-end">
+        <Link href="/tasks" className="rounded-lg px-3 py-3 text-center text-sm font-semibold hover:text-accent sm:py-2">
           Cancel
         </Link>
         <div className="min-w-36">
