@@ -6,19 +6,37 @@ A personal task and routine manager with a weekly progress view and an **AI task
 
 > Core flow: manage tasks → complete today's tasks → check weekly progress.
 
-<!--
-SCREENSHOTS (to be added by the repository owner)
-Save the images in docs/screenshots/ and uncomment the block below.
-Use demo data only: no real tasks, names or email addresses.
-
 ## Screenshots
 
-| Dashboard | Tasks |
-| --- | --- |
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Task overview](docs/screenshots/tasks.png) |
+### Dashboard
 
-![AI Task Assistant](docs/screenshots/ai-assistant.png)
--->
+Today's tasks and the week's progress at a glance.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+### Tasks
+
+All tasks with life area, recurrence and completion state.
+
+![Tasks](docs/screenshots/tasks.png)
+
+### Weekly Overview
+
+Seven-day view with weekly-frequency tasks and open tasks without a date.
+
+![Weekly Overview](docs/screenshots/weekly-overview.png)
+
+### Progress
+
+Weekly completion, streak, daily completion and progress per life area.
+
+![Progress](docs/screenshots/progress.png)
+
+### AI Task Assistant
+
+Creating a task from a plain-language message.
+
+<img src="docs/screenshots/ai-assistant.png" alt="AI Task Assistant creating a task from a chat message" width="400">
 
 ## Features
 
