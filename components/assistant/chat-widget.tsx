@@ -1,38 +1,78 @@
 "use client";
 
 import { useState } from "react";
-import { MESSAGE_MAX_LENGTH, type AssistantResult } from "@/lib/assistant/result";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { HISTORY_MAX_ITEMS, MESSAGE_MAX_LENGTH, type AssistantReply, type HistoryItem } from "@/lib/assistant/result";
 
 type NewEntry =
   | { kind: "user"; text: string }
-  | { kind: "result"; result: AssistantResult }
+  | { kind: "reply"; reply: AssistantReply }
   | { kind: "error"; text: string };
 type Entry = NewEntry & { id: number };
 
-const TYPE_LABELS = { one_time: "One-time task", daily: "Daily task" } as const;
+const FILTER_TITLES = { today: "Today", today_open: "Open today", open: "Open tasks", done: "Completed tasks", all: "All tasks" } as const;
 
-function typeLabel(task: NonNullable<AssistantResult["task"]>) {
-  return task.type === "times_per_week" ? `${task.frequency ?? "?"}× per week` : TYPE_LABELS[task.type];
-}
-
-function ResultBubble({ result }: { result: AssistantResult }) {
-  if (!result.task) return <p>{result.message ?? "Could you rephrase that?"}</p>;
-  const { task } = result;
+function ReplyBubble({ reply }: { reply: AssistantReply }) {
+  if (reply.kind === "message") return <p className="whitespace-pre-line">{reply.text}</p>;
+  if (reply.kind === "created") {
+    return (
+      <div className="flex flex-col gap-1">
+        <p className="text-xs font-semibold text-accent">Task created</p>
+        <p className="font-semibold wrap-anywhere">{reply.task.title}</p>
+        <p className="text-muted">
+          {reply.task.detail} · {reply.task.lifeArea}
+        </p>
+        <Link href="/tasks" className="text-xs font-semibold text-accent hover:underline">
+          View tasks
+        </Link>
+      </div>
+    );
+  }
+  if (reply.tasks.length === 0) return <p>{FILTER_TITLES[reply.filter]}: nothing to show.</p>;
   return (
-    <div className="flex flex-col gap-1">
-      <p className="font-semibold">{task.title}</p>
-      <p className="text-muted">
-        {typeLabel(task)}
-        {task.date ? ` · ${task.date}` : ""}
+    <div className="flex flex-col gap-2">
+      <p className="text-xs font-semibold text-accent">
+        {FILTER_TITLES[reply.filter]} ({reply.total})
       </p>
-      {!result.created && <p className="text-xs text-muted">Preview only, not saved yet.</p>}
+      <ul className="flex flex-col gap-1.5">
+        {reply.tasks.map((task) => (
+          <li key={task.id}>
+            <p className={`wrap-anywhere ${task.done ? "text-muted line-through" : "font-medium"}`}>{task.title}</p>
+            <p className="text-xs text-muted">
+              {task.detail} · {task.lifeArea}
+            </p>
+          </li>
+        ))}
+      </ul>
+      {reply.total > reply.tasks.length ? (
+        <Link href="/tasks" className="text-xs font-semibold text-accent hover:underline">
+          Show all {reply.total} tasks
+        </Link>
+      ) : null}
     </div>
   );
 }
 
-// Floating assistant: sends the message to /api/assistant (server-side proxy to
-// n8n) and shows the classification. It never creates tasks yet.
+// What the server gets as context: the last few turns as plain text.
+function toHistory(entries: Entry[]): HistoryItem[] {
+  const items: HistoryItem[] = [];
+  for (const entry of entries) {
+    if (entry.kind === "user") items.push({ role: "user", content: entry.text });
+    else if (entry.kind === "reply") {
+      const { reply } = entry;
+      const content =
+        reply.kind === "message" ? reply.text : reply.kind === "created" ? `Created task: ${reply.task.title}` : "Showed the task list.";
+      items.push({ role: "assistant", content });
+    }
+  }
+  return items.slice(-HISTORY_MAX_ITEMS);
+}
+
+// Floating assistant: sends the message to /api/assistant, which asks the model
+// on the server and creates or lists tasks for the signed-in user.
 export function ChatWidget() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
@@ -44,6 +84,7 @@ export function ChatWidget() {
     event.preventDefault();
     const message = text.trim();
     if (!message || pending) return;
+    const history = toHistory(entries);
     add({ kind: "user", text: message });
     setText("");
     setPending(true);
@@ -51,11 +92,14 @@ export function ChatWidget() {
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, history }),
       });
-      const data: { result?: AssistantResult; message?: string } | null = await res.json().catch(() => null);
-      if (res.ok && data?.result) add({ kind: "result", result: data.result });
-      else add({ kind: "error", text: data?.message ?? "Something went wrong. Please try again." });
+      const data: { reply?: AssistantReply; message?: string } | null = await res.json().catch(() => null);
+      if (res.ok && data?.reply) {
+        add({ kind: "reply", reply: data.reply });
+        // A created task must show up on the page behind the chat.
+        if (data.reply.kind === "created") router.refresh();
+      } else add({ kind: "error", text: data?.message ?? "Something went wrong. Please try again." });
     } catch {
       add({ kind: "error", text: "Could not reach the server. Please try again." });
     } finally {
@@ -73,7 +117,7 @@ export function ChatWidget() {
           <header className="border-b border-border px-4 py-3 text-sm font-semibold">Task assistant</header>
           <div className="flex flex-1 flex-col gap-2 overflow-y-auto p-4 text-sm" aria-live="polite">
             {entries.length === 0 && (
-              <p className="text-muted">Try “Go to the gym tomorrow” or “Take vitamins every day”.</p>
+              <p className="text-muted">Try “Go to the gym every Monday and Wednesday”, “Call the dentist tomorrow” or “Show my tasks for today”.</p>
             )}
             {entries.map((entry) =>
               entry.kind === "user" ? (
@@ -88,7 +132,7 @@ export function ChatWidget() {
                   }`}
                   role={entry.kind === "error" ? "alert" : undefined}
                 >
-                  {entry.kind === "error" ? entry.text : <ResultBubble result={entry.result} />}
+                  {entry.kind === "error" ? entry.text : <ReplyBubble reply={entry.reply} />}
                 </div>
               ),
             )}

@@ -28,6 +28,16 @@
 - bcryptjs for password hashing
 - Authentication handled server-side
 
+## AI Assistant
+
+- Chat widget calls `POST /api/assistant`; the server calls the OpenAI Chat Completions API directly (`fetch`, no SDK) with two strict-schema tools: `create_task` and `list_tasks`.
+- Tool arguments go through the existing `validateTaskInput` and `createTask` / `listTasks`, always for the signed-in user. The model never sees a user id or stored tasks.
+- Access: signed-in users only (401 otherwise), and only emails in `ASSISTANT_ALLOWED_EMAILS` (403 otherwise; empty list = nobody). `ASSISTANT_ENABLED=false` is a kill switch (503). Registration stays open, but only allowlisted accounts can spend OpenAI credit.
+- Limits (database table `assistant_usage`, so they hold across serverless instances): 20 messages per user per hour and 50 messages per day for everyone together (fixed UTC windows). Each message is counted atomically in one transaction before OpenAI is called. If the counter cannot be read or written, the request is refused (fail closed). Further per-request caps: 500-character message, 6 history items, `max_completion_tokens` 400, 20 s timeout.
+- Hard cost cap: prepaid OpenAI credit with auto-recharge off (and a monthly budget on the API key/project).
+- Env: `OPENAI_API_KEY` (required), `ASSISTANT_ALLOWED_EMAILS` (required to use it), `ASSISTANT_ENABLED` (optional kill switch), `OPENAI_MODEL` (optional).
+- `n8n/ai-task-assistant.json` is kept only as a reference for the first version (classification only); nothing at runtime uses n8n.
+
 ## Development Environment
 
 - Visual Studio Code

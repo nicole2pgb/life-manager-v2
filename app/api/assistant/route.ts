@@ -1,52 +1,64 @@
 import { getCurrentUser } from "@/lib/auth/session";
-import { parseWorkflowResult, validateMessage } from "@/lib/assistant/result";
+import { assistantAccess } from "@/lib/assistant/access";
+import { AssistantUpstreamError } from "@/lib/assistant/openai";
+import { checkRateLimit } from "@/lib/assistant/rate-limit";
+import { parseHistory, validateMessage } from "@/lib/assistant/result";
+import { AssistantSaveError, runAssistant } from "@/lib/assistant/service";
 
-const TIMEOUT_MS = 30_000;
 const headers = { "Cache-Control": "no-store" };
 
-const fail = (status: number, code: string, message: string) =>
-  Response.json({ code, message }, { status, headers });
+const fail = (status: number, code: string, message: string, extra?: Record<string, string>) =>
+  Response.json({ code, message }, { status, headers: { ...headers, ...extra } });
 
-// Forwards a chat message to the n8n workflow. The webhook URL stays on the
-// server (N8N_WEBHOOK_URL) and is never part of any response. Only the message
-// is sent: no user id, email or session. Nothing is saved to the database.
+// The chat endpoint: the model (OpenAI, called from the server only) turns the
+// message into a task or a task list request, which runs against the signed-in
+// user's own data. Only the message and a short text history are sent to the
+// model: no user id, email, session or stored tasks.
 export async function POST(request: Request) {
-  if (!(await getCurrentUser())) return fail(401, "unauthorized", "Please sign in again.");
+  const user = await getCurrentUser();
+  if (!user) return fail(401, "unauthorized", "Please sign in again.");
 
-  let webhookUrl: URL;
-  try {
-    webhookUrl = new URL(process.env.N8N_WEBHOOK_URL ?? "");
-    if (webhookUrl.protocol !== "https:" && webhookUrl.protocol !== "http:") throw new Error("protocol");
-  } catch {
-    console.error("assistant: N8N_WEBHOOK_URL is missing or invalid");
+  // Kill switch and allowlist come before anything else is looked at or paid for.
+  const access = assistantAccess(user.email);
+  if (access === "disabled") return fail(503, "assistant_disabled", "The assistant is switched off right now.");
+  if (access === "not_allowed") return fail(403, "not_allowed", "The assistant is not enabled for this account.");
+
+  const body = (await request.json().catch(() => null)) as { message?: unknown; history?: unknown } | null;
+  const input = validateMessage(body?.message);
+  if (!input.ok) return fail(400, "invalid_input", input.error);
+  const history = parseHistory(body?.history);
+  if (!history.ok) return fail(400, "invalid_input", history.error);
+
+  if (!process.env.OPENAI_API_KEY?.trim()) {
+    console.error("assistant: OPENAI_API_KEY is not set");
     return fail(503, "not_configured", "The assistant is not configured.");
   }
 
-  const body: unknown = await request.json().catch(() => null);
-  const input = validateMessage((body as { message?: unknown } | null)?.message);
-  if (!input.ok) return fail(400, "invalid_input", input.error);
+  const limit = await checkRateLimit(user.id);
+  if (!limit.ok) {
+    if (limit.reason === "unavailable") {
+      return fail(503, "assistant_unavailable", "The assistant is not available right now. Please try again later.");
+    }
+    const message =
+      limit.reason === "global"
+        ? "The assistant has reached its daily limit. Please try again tomorrow."
+        : "You have reached the limit of 20 assistant messages per hour. Please try again later.";
+    return fail(429, "rate_limited", message, { "Retry-After": String(limit.retryAfterSeconds) });
+  }
 
   try {
-    const upstream = await fetch(webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: input.message }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      cache: "no-store",
-    });
-    if (!upstream.ok) {
-      // Log the status only: the upstream body and URL may contain internals.
-      console.error("assistant: workflow answered", upstream.status);
-      return fail(502, "assistant_unavailable", "The assistant could not process your message. Please try again.");
-    }
-    const result = parseWorkflowResult(await upstream.json().catch(() => null));
-    if (!result) {
-      console.error("assistant: unexpected workflow response shape");
-      return fail(502, "assistant_unavailable", "The assistant returned an unexpected answer. Please try again.");
-    }
-    return Response.json({ result }, { headers });
+    const reply = await runAssistant(user.id, input.message, history.history);
+    return Response.json({ reply }, { headers });
   } catch (error) {
-    console.error("assistant: workflow request failed", (error as Error).name);
-    return fail(502, "assistant_unavailable", "The assistant is not reachable right now. Please try again.");
+    if (error instanceof AssistantSaveError) {
+      return fail(500, "save_failed", "The task could not be saved. Please try again.");
+    }
+    if (error instanceof AssistantUpstreamError) {
+      if (error.code === "not_configured") return fail(503, "not_configured", "The assistant is not configured.");
+      if (error.code === "busy") return fail(503, "busy", "The assistant is busy right now. Please try again in a moment.");
+      return fail(502, "assistant_unavailable", "The assistant is not reachable right now. Please try again.");
+    }
+    console.error("assistant: unexpected error", (error as Error).name);
+    return fail(500, "assistant_error", "Something went wrong. Please try again.");
   }
 }
