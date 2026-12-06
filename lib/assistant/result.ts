@@ -1,26 +1,30 @@
 // Shared by the /api/assistant route and the chat widget. Pure: no I/O.
 
 export const MESSAGE_MAX_LENGTH = 500;
+export const HISTORY_MAX_ITEMS = 6;
 
-export const ASSISTANT_ROUTES = ["one_time", "daily", "times_per_week", "unclear"] as const;
-export type AssistantRoute = (typeof ASSISTANT_ROUTES)[number];
+export const TASK_FILTERS = ["today", "today_open", "open", "done", "all"] as const;
+export type TaskFilter = (typeof TASK_FILTERS)[number];
 
-export type AssistantTask = {
+// A task as the chat shows it: plain strings only.
+export type AssistantTaskSummary = {
+  id: number;
   title: string;
-  type: Exclude<AssistantRoute, "unclear">;
-  frequency: number | null;
-  date: string | null;
+  lifeArea: string;
+  // Schedule or recurrence in words, e.g. "Every day" or "Due Fri, 12 Dec".
+  detail: string;
+  done: boolean;
 };
 
-// The n8n workflow's answer, reduced to the fields the widget shows.
-// `created` is always false until task creation is integrated.
-export type AssistantResult = {
-  status: "ok" | "needs_clarification";
-  route: AssistantRoute;
-  created: boolean;
-  task: AssistantTask | null;
-  message: string | null;
-};
+export type AssistantReply =
+  // Plain answer: a clarification question, or something that is not a task request.
+  | { kind: "message"; text: string }
+  // A task was saved to the signed-in user's account.
+  | { kind: "created"; task: AssistantTaskSummary }
+  // The user's existing tasks. `total` may exceed `tasks.length` (the list is capped).
+  | { kind: "tasks"; filter: TaskFilter; total: number; tasks: AssistantTaskSummary[] };
+
+export type HistoryItem = { role: "user" | "assistant"; content: string };
 
 export function validateMessage(value: unknown): { ok: true; message: string } | { ok: false; error: string } {
   if (typeof value !== "string") return { ok: false, error: "Message must be text." };
@@ -32,34 +36,19 @@ export function validateMessage(value: unknown): { ok: true; message: string } |
   return { ok: true, message };
 }
 
-function isRoute(value: unknown): value is AssistantRoute {
-  return typeof value === "string" && (ASSISTANT_ROUTES as readonly string[]).includes(value);
-}
-
-// Whitelists the workflow response (never forward it as is). null = unexpected shape.
-export function parseWorkflowResult(data: unknown): AssistantResult | null {
-  if (typeof data !== "object" || data === null) return null;
-  const d = data as Record<string, unknown>;
-  if ((d.status !== "ok" && d.status !== "needs_clarification") || !isRoute(d.route)) return null;
-
-  let task: AssistantTask | null = null;
-  if (d.task !== null && d.task !== undefined) {
-    const t = d.task as Record<string, unknown>;
-    if (typeof t !== "object" || typeof t.title !== "string" || !isRoute(t.type) || t.type === "unclear") return null;
-    task = {
-      title: t.title,
-      type: t.type,
-      frequency: typeof t.frequency === "number" ? t.frequency : null,
-      date: typeof t.date === "string" ? t.date : null,
-    };
+// The recent conversation, so a clarification answer ("3 times a week") can
+// refer to the question before it. Untrusted input: only whitelisted roles,
+// plain text, bounded in count and length. Missing history is fine.
+export function parseHistory(value: unknown): { ok: true; history: HistoryItem[] } | { ok: false; error: string } {
+  if (value === undefined || value === null) return { ok: true, history: [] };
+  if (!Array.isArray(value)) return { ok: false, error: "History must be a list." };
+  const history: HistoryItem[] = [];
+  for (const item of value.slice(-HISTORY_MAX_ITEMS)) {
+    const entry = item as { role?: unknown; content?: unknown } | null;
+    if (!entry || (entry.role !== "user" && entry.role !== "assistant") || typeof entry.content !== "string") {
+      return { ok: false, error: "History contains an invalid entry." };
+    }
+    history.push({ role: entry.role, content: entry.content.trim().slice(0, MESSAGE_MAX_LENGTH) });
   }
-  if (d.status === "ok" && task === null) return null;
-
-  return {
-    status: d.status,
-    route: d.route,
-    created: d.created === true,
-    task,
-    message: typeof d.message === "string" ? d.message : null,
-  };
+  return { ok: true, history };
 }

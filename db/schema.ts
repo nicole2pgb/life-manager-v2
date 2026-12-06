@@ -15,6 +15,8 @@ import {
   uniqueIndex,
   varchar,
   index,
+  int,
+  primaryKey,
 } from "drizzle-orm/mysql-core";
 
 export const LIFE_AREAS = [
@@ -129,6 +131,21 @@ export const taskCompletions = mysqlTable(
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [uniqueIndex("task_completions_task_date_unique").on(t.taskId, t.completedOn)],
+);
+
+// Usage counters for the AI assistant's limits, one row per scope and time
+// bucket: scope "user:<id>" with an hour bucket, scope "global" with a day
+// bucket. No foreign key on purpose: it is a plain counter that is cleaned up
+// by age (see db/assistant-usage.ts), not user data.
+export const assistantUsage = mysqlTable(
+  "assistant_usage",
+  {
+    scope: varchar("scope", { length: 32 }).notNull(),
+    bucket: varchar("bucket", { length: 16 }).notNull(),
+    count: int("count", { unsigned: true }).notNull().default(0),
+    updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
+  },
+  (t) => [primaryKey({ columns: [t.scope, t.bucket] })],
 );
 
 export type User = typeof users.$inferSelect;
