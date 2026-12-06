@@ -93,13 +93,13 @@ Note: Daily check-in notifications are not delivered in the MVP.
 
 ## Later / Post-MVP
 
-- [ ] Sidebar navigation, mobile navigation pattern and user-menu dropdown
+- [ ] Sidebar navigation and user-menu dropdown (mobile drawer navigation is done)
 - [ ] Journal
 - [ ] Goals
 - [ ] Separate habit tracking
 - [ ] Real notifications
 - [ ] Google Calendar integration
-- [ ] AI features
+- [x] AI features (AI Task Assistant)
 - [ ] Advanced analytics
 - [ ] Animations
 - [ ] Deployment / production hosting

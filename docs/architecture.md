@@ -83,6 +83,15 @@ Passwords must never be stored as plain text.
 - A record that belongs to another user behaves exactly like a record that does not exist (not found).
 - Every protected page and Server Action must call `getCurrentUser()`; `proxy.ts` is only an optimistic redirect.
 
+## AI Assistant
+
+The assistant (`lib/assistant`, `POST /api/assistant`) follows the same rules as the rest of the app.
+
+- The model only proposes a tool call (`create_task` or `list_tasks`). It never touches the database and never sees a user id or stored tasks; the user id comes from `getCurrentUser()`.
+- A proposal is mapped to the task form's input and judged by the existing `validateTaskInput`; saving and listing reuse `createTask`, `listTasks` and `getDashboard`. An invalid proposal saves nothing and becomes a clarification message.
+- Relative days ("tomorrow", "next Monday") are resolved on the server from the user's "today" (see Calendar Dates), not by the model.
+- Access and cost control come before any OpenAI call: kill switch, email allowlist, then database-backed usage limits that fail closed. Details and environment variables are in `tech-stack.md`.
+
 ## MVP Principle
 
 Prefer the simplest implementation that correctly supports the MVP.
