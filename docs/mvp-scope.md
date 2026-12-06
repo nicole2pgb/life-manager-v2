@@ -93,13 +93,17 @@ The daily check-in setting is stored in the MVP, but actual reminder delivery or
 - Goals
 - Journal
 - Separate habit tracking
-- AI features
 - Google Calendar integration
 - Actual notification/reminder delivery
 - Advanced analytics beyond the defined Progress screen
-- Sidebar navigation, a dedicated mobile navigation pattern and a user-menu dropdown (the top navigation is the MVP navigation)
+- Sidebar navigation and a user-menu dropdown (the top navigation is the MVP navigation)
 - Animations
 - Social features
+
+## Added After the MVP
+
+- Mobile navigation: a drawer opened from a hamburger button below the `md` breakpoint.
+- AI Task Assistant: create and list tasks from natural language (see `architecture.md` and `tech-stack.md`).
 
 ## MVP Success
 
